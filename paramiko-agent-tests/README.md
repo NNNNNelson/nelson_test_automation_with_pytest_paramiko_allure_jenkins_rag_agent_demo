@@ -1,38 +1,26 @@
-# Python + Pytest + Paramiko + Allure + Jenkins 集成测试 Demo
-
-
+# Paramiko 自动化测试工程 + AI Agent 调度归因 Demo
 
 ![Python](https://img.shields.io/badge/python-3.12%2B-blue)
-
-
-
 ![Pytest](https://img.shields.io/badge/pytest-9.0%2B-green)
-
-
-
 ![Jenkins](https://img.shields.io/badge/Jenkins-CI%2FCD-red)
-
-
-
 ![Allure](https://img.shields.io/badge/Allure-Reporting-orange)
-
-
-
 ![uv](https://img.shields.io/badge/uv-Package%20Manager-purple)
+![LLM](https://img.shields.io/badge/AI-Agent%20%2F%20LLM-orange)
 
-一个端到端的 Paramiko (SSH/SFTP) 集成测试工程实践 Demo。从本地 pytest 单测 → Jenkins Pipeline CI/CD → Allure 可视化报告，复现之前在汇丰测试团队的自动化测试工作流。
+本仓库包含两部分：
 
-> 🏢 
->
-> **背景**
->
-> : 项目设计重现并优化汇丰软件开发内部 QA 团队的自动化测试和 CI/CD 流程，沉淀为一个"企业级可迁移"的测试工程样例。
+1. **基础自动化测试工程**：端到端的 Paramiko（SSH/SFTP）集成测试，从本地 pytest 用例 → Jenkins Pipeline CI/CD → Allure / pytest-html 可视化报告，沉淀自汇丰测试团队的自动化测试实践。
+2. **AI Agent 调度归因层**：在上述 pytest 工程之上叠加 `agent/` 包，用自然语言触发测试套件，并由大模型对 pytest 结果做失败归因、总结与修复方向建议；原有 CI/CD 与报告体系保留不变。
+
+> **背景**：基础工程重现并优化汇丰软件开发内部 QA 团队的自动化测试与 CI/CD 流程，沉淀为一个企业级可迁移的测试工程样例；Agent 层是在此基础上对 AI 辅助测试调度与归因的探索。
 
 
 
 ***
 
-## ✨ 项目亮点
+## 一、基础自动化测试工程
+
+### ✨ 项目亮点
 
 
 
@@ -513,7 +501,7 @@ stats = _format_stats_summary(batch_results, all_durations)
 allure.attach(stats, name="上传性能统计", attachment_type=_ALLURE_MD_ATTACHMENT_TYPE)
 ```
 
-**用&#x20;**`perf_counter()`**&#x20;而不是&#x20;**`time.time()`**？** `time.time()` 受系统时钟调整影响（NTP 同步可能会跳），`perf_counter()` 是单调递增的高精度计时器，专门用来做耗时测量。
+**用 `perf_counter()` 而不是 `time.time()`？** `time.time()` 受系统时钟调整影响（NTP 同步可能会跳），`perf_counter()` 是单调递增的高精度计时器，专门用来做耗时测量。
 
 ### 运行方式
 
@@ -533,15 +521,15 @@ uv run pytest -m perf -v
 
 ## ⚠️ 常见问题 FAQ
 
-**Q: Jenkins 构建时报&#x20;**`'git' is not recognized`**？**
+**Q: Jenkins 构建时报 `'git' is not recognized`？**
 
 A: Jenkins Git Plugin 内部用绝对路径调用 git.exe，但不会加到 Jenkins PATH。解决方案：在 Jenkins Global PATH 里加 git 目录，或者不在 Verify Environment 里调用 git。
 
-**Q: Jenkins Build 失败，全是&#x20;**`ClassCastException`**？**
+**Q: Jenkins Build 失败，全是 `ClassCastException`？**
 
 A: 99% 是 Allure Plugin 版本和 Jenkinsfile 参数类型不匹配。读堆栈第一行：`expected XXX but received YYY` —— 直接告诉你要什么类型。新版 Allure Plugin（org.allurereport.jenkins）的 `results` 是 `[[path: 'xxx']]` 对象数组，`report` 是单个字符串。
 
-**Q: Jenkins 里&#x20;**`withCredentials`**&#x20;怎么工作的？**
+**Q: Jenkins 里 `withCredentials` 怎么工作的？**
 
 A: 进入块时 Jenkins 从 Credentials Store 解密密码 → 设置环境变量 SSH\_USER/SSH\_PWD → 执行命令 → 退出块立即清除。Console Output 里密码会自动打码。Python 里 `os.getenv()` 直接取值。
 
@@ -549,11 +537,11 @@ A: 进入块时 Jenkins 从 Credentials Store 解密密码 → 设置环境变�
 
 A: `.env` 包含明文密码。`.env.example` 里放占位符（`your_username_here`），新人 clone 后复制一份改成自己的。
 
-**Q:&#x20;**`pytest-rerunfailures`**&#x20;和 Jenkins&#x20;**`post { failure }`**&#x20;重跑有什么区别？**
+**Q: `pytest-rerunfailures` 和 Jenkins `post { failure }` 重跑有什么区别？**
 
 A: pytest-rerunfailures 在同一个 Stage 内重跑，用例级别重试；Jenkins failure 重跑是整个 Pipeline 重新执行。企业里两个都会配，但 pytest 插件级别更精细。
 
-**Q: 为什么用&#x20;**`uv`**&#x20;不用&#x20;**`pip`**？**
+**Q: 为什么用 `uv` 不用 `pip`？**
 
 A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快 10-100x。银行 CI Pipeline 对构建时间非常敏感 —— 快 1 分钟就是 100 个 Job 每天省 1.6 小时。
 
@@ -561,9 +549,9 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 ***
 
-## 🤝 关于这个项目
+### 🤝 关于覆盖范围与来源
 
-### 这个项目的测试覆盖范围来源
+#### 测试覆盖范围来源
 
 这个 Demo 是我回顾之前银行测试项目中的 Python + Pytest + Paramiko + Allure + Jenkins 过程中的完整实践记录。
 
@@ -599,7 +587,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 ***
 
-## AI Agent 测试调度与结果归因层
+## 二、AI Agent 测试调度与结果归因层
 
 在原有 Python + pytest + Paramiko 自动化框架之上，新增 `agent/` 包：用自然语言对话触发测试套件，并由大模型对 pytest 结果做失败归因、总结与修复方向建议。原有 Allure / pytest-html / Jenkins 体系保留不变。
 
@@ -620,7 +608,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
        → analyzer 归因：总体结论 → 失败归类 → 可能根因 → 修复方向 → 是否建议重跑
 ```
 
-## 模块划分（`agent/`）
+### 模块划分（`agent/`）
 
 
 
@@ -634,7 +622,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 | `orchestrator.py` | 总控编排：意图识别 → 调度 → 归因 → 会话汇总                                            |
 | `cli.py`          | 命令行对话入口                                                               |
 
-## 动作与套件枚举
+### 动作与套件枚举
 
 
 
@@ -642,7 +630,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 * 套件：`all` / `smoke` / `integration` / `perf`，与 Jenkinsfile 参数 `TEST_SUITE` 对齐；另有 `demo_fail` 为失败归因演示用例（故意断言失败，不参与常规三套件）
 
-## 关键设计决策
+### 关键设计决策
 
 
 
@@ -655,7 +643,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 | 连接隔离 | 性能测试沿用原有独立 SSH 连接 fixture，不复用功能测试单例                   | Paramiko SFTPClient 非线程安全；连接隔离避免功能 / 性能测试互相影响 |
 | 模型接入 | OpenAI SDK 直连火山方舟兼容端点，客户端按配置构造                        | 换厂商只改 base\_url/key/model，不改编排逻辑              |
 
-## 运行方式
+### 运行方式
 
 
 
@@ -680,7 +668,7 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 * “有哪些测试套件可以跑”
 
-## 与原有 CI/CD 体系的关系
+### 与原有 CI/CD 体系的关系
 
 
 

@@ -32,7 +32,7 @@ flowchart TD
     E -.->|"共用 providers.py 工厂"| L
 ```
 
-### 口述走线（背这条顺序）
+### 流程走线
 
 入库：入口 → 配置 → 加载文档 → 切分 chunk → Embedding 工厂 → Chroma 建库 → 本地向量库。
 问答：提问 → 加载库与 Chat 模型 → 检索 top8 → 拼上下文 → 防幻觉 Prompt → 模型生成 → 答案 + 来源。
@@ -77,7 +77,7 @@ flowchart TD
     L --> T["本地规则兜底: 统计 + 失败清单"]
 ```
 
-### 口述走线（背这条顺序）
+### 流程走线
 
 主干：对话循环 → 编排器 → 意图识别（LLM 校验 / 规则兜底）→ Intent → 四路分发。
 run_suite：枚举校验 → 子进程 pytest → 解析 JSON → 存缓存摘要 → 归因；analyze_last 复用缓存不重跑；list_suites 列说明；chat 通用问答。归因层 LLM 五段结构，挂了退回本地规则总结。

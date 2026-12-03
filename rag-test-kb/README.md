@@ -44,7 +44,7 @@ cd rag-test-kb
 
 | 决策点 | 怎么做 | 为什么这么做 / 可延伸方向 |
 |--------|--------|--------------------------|
-| 文档加载 | `TextLoader` 读取 data/ 下 `.md/.txt/.html`，来源文件名写入 metadata | 保留出处才能回溯；接网页可换 WebBaseLoader，接 Confluence 走其 REST API |
+| 文档加载 | `TextLoader` 读取 data/ 下 `.md/.txt/.html/.htm`，来源文件名写入 metadata | 保留出处才能回溯；接网页可换 WebBaseLoader，接 Confluence 走其 REST API |
 | 文本切分 | `RecursiveCharacterTextSplitter`，chunk_size=500，overlap=80，按标题/段落/句子递归切 | overlap 避免一句话被切断；chunk 太大噪声多、太小缺语境，需按文档类型调 |
 | 向量库 | Chroma 本地持久化，索引落 `vectorstore/` | 轻量零外部服务；生产可换 Qdrant/PGVector，链路代码不变 |
 | Embedding | 工厂模式按 `EMBEDDING_PROVIDER` 分支：`ark_multimodal` 走多模态向量化接口（`/embeddings/multimodal`，入参 `input:[{type:"text",text:...}]`）；`openai_compatible` 走标准 `/embeddings` | 当前账号纯文本 Embedding 未开通，可用的 `doubao-embedding-vision` 是多模态模型、不支持标准文本接口，故自定义 LangChain Embeddings 适配其对象数组入参；换嵌入模型不动业务代码，离线/合规场景可切本地 bge 模型 |

@@ -67,14 +67,6 @@
   .shared .row{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);}
   .shared .row span b{color:var(--ink);}
 
-  .notes{max-width:1100px;margin:26px auto 0;}
-  .notes h2{font-size:16px;margin-bottom:12px;}
-  .note-cols{display:flex;gap:28px;flex-wrap:wrap;}
-  .note-col{flex:1;min-width:320px;}
-  .note-col h3{font-size:13.5px;margin-bottom:8px;}
-  ol{padding-left:20px;font-size:12.5px;color:var(--sub);}
-  ol li{margin-bottom:7px;}
-  ol li b{color:var(--ink);}
   .legend{max-width:1100px;margin:18px auto 0;font-size:12px;color:var(--sub);display:flex;gap:18px;flex-wrap:wrap;}
   .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:middle;}
 </style>
@@ -237,37 +229,6 @@
   <span><i style="background:var(--analyze-b)"></i>复用缓存支路</span>
   <span><i style="background:var(--other-b)"></i>列表 / 闲聊支路</span>
   <span><i style="background:var(--shared-b)"></i>共用模块</span>
-</div>
-
-<!-- ===== 手绘底稿 ===== -->
-<div class="notes">
-  <h2>手绘底稿：先画主干，再画四条支路</h2>
-  <div class="note-cols">
-    <div class="note-col">
-      <h3>第一步：顶部主干（自上而下 3 个框）</h3>
-      <ol>
-        <li><b>cli 对话循环</b> →</li>
-        <li><b>Orchestrator.handle</b>（存 last_result 缓存）→</li>
-        <li><b>classify 意图识别</b>：左边画 LLM 分支（JSON + 枚举校验），右边画规则兜底分支，汇合出一个 Intent。</li>
-      </ol>
-    </div>
-    <div class="note-col">
-      <h3>第二步：主干下分出四条支路</h3>
-      <ol>
-        <li><b>run_suite</b>：枚举校验 → 子进程 pytest → 解析 JSON → 存缓存+摘要 → 归因（画得最长）。</li>
-        <li><b>analyze_last</b>：判缓存空否 → 有缓存直接归因，不重跑。</li>
-        <li><b>list_suites</b>：拼套件说明列表。</li>
-        <li><b>chat</b>：判 client → 通用问答。</li>
-      </ol>
-    </div>
-    <div class="note-col">
-      <h3>第三步：底部画两条共用横线</h3>
-      <ol>
-        <li><b>llm.py 客户端</b>：无 key → None 降级；chat 封装。</li>
-        <li><b>analyzer.py 归因</b>：LLM 五段结构 / 本地规则兜底，run_suite 与 analyze_last 都接到这条线上。</li>
-      </ol>
-    </div>
-  </div>
 </div>
 
 </body>
