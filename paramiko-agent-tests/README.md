@@ -232,7 +232,7 @@ PATH = C:\Users\<你的用户名>\.local\bin;<Allure安装目录>\bin;<Python安
 ```
 # 1. 克隆仓库
 git clone <你的 GitHub 仓库地址>
-cd nelson_paramiko_test_with_pytest_paramiko_allure_jenkins
+cd nelson_test_automation_with_pytest_paramiko_allure_jenkins_rag_agent_demo
 
 # 2. 安装依赖
 uv sync --all-extras

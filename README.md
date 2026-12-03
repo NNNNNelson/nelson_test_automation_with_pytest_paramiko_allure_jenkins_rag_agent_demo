@@ -77,7 +77,7 @@ cd paramiko-agent-tests
 ## 目录结构
 
 ```
-nelson_test_automation_paramiko_rag_agent_demo/
+nelson_test_automation_with_pytest_paramiko_allure_jenkins_rag_agent_demo/
 ├── README.md                     # 本总览
 ├── .venv/                        # 共享 Python 3.12 虚拟环境
 ├── rag-test-kb/                  # 项目一：RAG 知识库问答
