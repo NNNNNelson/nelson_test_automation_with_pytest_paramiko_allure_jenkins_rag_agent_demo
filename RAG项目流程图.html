@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG 测试知识库问答 · 整体流程图</title>
+<style>
+  :root{
+    --ink:#1f2933; --sub:#52606d; --line:#9aa5b1;
+    --ingest:#e8f1fb; --ingest-b:#2b6cb0;
+    --query:#ecf7f0; --query-b:#2f855a;
+    --shared:#f4f0fb; --shared-b:#6b46c1;
+    --box:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    color:var(--ink);background:#f7f8fa;padding:28px 20px;line-height:1.5;
+  }
+  h1{font-size:22px;text-align:center;margin-bottom:6px;}
+  .sub{text-align:center;color:var(--sub);font-size:13px;margin-bottom:24px;}
+  .board{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;max-width:1100px;margin:0 auto;}
+  .lane{flex:1;min-width:330px;max-width:480px;}
+  .lane-title{
+    text-align:center;font-weight:700;font-size:15px;padding:10px 14px;border-radius:10px;margin-bottom:18px;
+  }
+  .lane.ingest .lane-title{background:var(--ingest);color:var(--ingest-b);border:1px solid var(--ingest-b);}
+  .lane.query .lane-title{background:var(--query);color:var(--query-b);border:1px solid var(--query-b);}
+  .node{
+    background:var(--box);border:1.5px solid var(--line);border-radius:10px;
+    padding:12px 14px;position:relative;
+  }
+  .lane.ingest .node{border-left:4px solid var(--ingest-b);}
+  .lane.query .node{border-left:4px solid var(--query-b);}
+  .node .tag{display:inline-block;font-size:11px;color:#fff;border-radius:6px;padding:1px 8px;margin-bottom:6px;}
+  .lane.ingest .tag{background:var(--ingest-b);}
+  .lane.query .tag{background:var(--query-b);}
+  .node h3{font-size:14px;margin-bottom:3px;}
+  .node .file{font-family:Consolas,monospace;font-size:12px;color:var(--sub);margin-bottom:5px;}
+  .node p{font-size:12.5px;color:var(--sub);}
+  .node p b{color:var(--ink);}
+  .arrow{text-align:center;color:var(--line);font-size:20px;line-height:1;margin:7px 0;}
+  .arrow small{display:block;font-size:10.5px;color:var(--sub);}
+  .shared{
+    max-width:1100px;margin:26px auto 0;background:var(--shared);border:1px dashed var(--shared-b);
+    border-radius:12px;padding:14px 18px;
+  }
+  .shared h3{font-size:14px;color:var(--shared-b);margin-bottom:8px;}
+  .shared .row{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);}
+  .shared .row span b{color:var(--ink);}
+  .notes{max-width:1100px;margin:26px auto 0;}
+  .notes h2{font-size:16px;margin-bottom:12px;}
+  .note-cols{display:flex;gap:28px;flex-wrap:wrap;}
+  .note-col{flex:1;min-width:320px;}
+  .note-col h3{font-size:13.5px;margin-bottom:8px;}
+  .note-col.ingest h3{color:var(--ingest-b);}
+  .note-col.query h3{color:var(--query-b);}
+  ol{padding-left:20px;font-size:12.5px;color:var(--sub);}
+  ol li{margin-bottom:7px;}
+  ol li b{color:var(--ink);}
+  .legend{max-width:1100px;margin:18px auto 0;font-size:12px;color:var(--sub);display:flex;gap:20px;flex-wrap:wrap;}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+</style>
+</head>
+<body>
+
+<h1>RAG 测试知识库问答 · 整体流程图</h1>
+<p class="sub">两条链路：① 入库（离线一次性建库）　② 问答（每次提问走检索 + 生成）；config / providers 为两边共用</p>
+
+<div class="board">
+
+  <!-- ============ 阶段一：入库 ============ -->
+  <div class="lane ingest">
+    <div class="lane-title">阶段一 · 文档入库（ingest，离线执行一次）</div>
+
+    <div class="node">
+      <span class="tag">入口</span>
+      <h3>命令行子命令 ingest</h3>
+      <div class="file">cli.py → cmd_ingest</div>
+      <p>触发建库流程；先检查 API key（软提示，不拦截）。</p>
+    </div>
+    <div class="arrow">↓<small>读取配置</small></div>
+
+    <div class="node">
+      <span class="tag">配置</span>
+      <h3>集中只读配置 Settings</h3>
+      <div class="file">config.py → load_settings</div>
+      <p>从 .env 读取：<b>chunk_size=500、chunk_overlap=80、top_k=8</b>、data_dir、vectorstore_dir、模型与端点；缺省用代码默认值。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">加载</span>
+      <h3>加载测试文档</h3>
+      <div class="file">ingest.py → load_documents</div>
+      <p>递归扫描 data/ 下 <b>.md / .txt / .html</b>，TextLoader 读取；metadata 写入 <b>source（文件名）/ source_path</b>，供答案回溯出处。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">切分</span>
+      <h3>递归切分为 chunk</h3>
+      <div class="file">ingest.py → split_documents</div>
+      <p>RecursiveCharacterTextSplitter：<b>500 字符 / 重叠 80</b>，分隔符按标题层级（## / ###）→ 段落 → 句子 → 空格。重叠窗口防止跨块语义被切断。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">向量化</span>
+      <h3>构造 Embedding 模型（工厂分支）</h3>
+      <div class="file">providers.py → build_embeddings</div>
+      <p>按 embedding_provider 分支：<b>ark_multimodal</b> → 自定义 ArkMultimodalEmbeddings（调 /embeddings/multimodal）；否则 → OpenAIEmbeddings。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">建库</span>
+      <h3>写入并持久化 Chroma</h3>
+      <div class="file">ingest.py → build_vectorstore</div>
+      <p>重建前 <b>shutil.rmtree</b> 清空旧库，避免脏数据；Chroma.from_documents 把 chunk 向量化后落盘到 vectorstore/。</p>
+    </div>
+    <div class="arrow">↓<small>产物</small></div>
+
+    <div class="node">
+      <span class="tag">产物</span>
+      <h3>本地向量库</h3>
+      <div class="file">vectorstore/（chroma.sqlite3 + 索引）</div>
+      <p>每个 chunk 带文本、来源 metadata、向量；问答阶段直接加载，无需重新入库。</p>
+    </div>
+  </div>
+
+  <!-- ============ 阶段二：问答 ============ -->
+  <div class="lane query">
+    <div class="lane-title">阶段二 · 检索问答（ask 单次 / chat 多轮）</div>
+
+    <div class="node">
+      <span class="tag">入口</span>
+      <h3>用户自然语言提问</h3>
+      <div class="file">cli.py → cmd_ask / cmd_chat</div>
+      <p>ask：单条问题（argv 用 join 拼接带空格的问句）；chat：循环对话。</p>
+    </div>
+    <div class="arrow">↓<small>初始化链</small></div>
+
+    <div class="node">
+      <span class="tag">加载</span>
+      <h3>加载向量库 + 对话模型</h3>
+      <div class="file">chain.py → RagChain.__init__</div>
+      <p>load_vectorstore 加载已持久化的 Chroma；build_chat_model 造 ChatOpenAI（<b>temperature=0.2</b>，timeout=60）。</p>
+    </div>
+    <div class="arrow">↓<small>问题向量化 + 检索</small></div>
+
+    <div class="node">
+      <span class="tag">检索</span>
+      <h3>相似度召回 top_k 片段</h3>
+      <div class="file">chain.py → retrieve</div>
+      <p>similarity_search_with_score(question, k=<b>top_k=8</b>)；分数越小越相似。封装成 RetrievedChunk（content / source / score）。</p>
+    </div>
+    <div class="arrow">↓<small>拼装上下文</small></div>
+
+    <div class="node">
+      <span class="tag">上下文</span>
+      <h3>格式化为带出处的上下文</h3>
+      <div class="file">chain.py → _format_context</div>
+      <p>每个 chunk 拼成 <b>[来源: 文件名] + 文本</b>；无召回时给"（无相关资料）"。</p>
+    </div>
+    <div class="arrow">↓<small>拼 Prompt</small></div>
+
+    <div class="node">
+      <span class="tag">Prompt</span>
+      <h3>防幻觉系统提示词 + 问题</h3>
+      <div class="file">chain.py → SYSTEM_PROMPT</div>
+      <p>规则：只依据 &lt;context&gt; 作答、禁止编造数字/接口；引用具体数值；末尾列参考来源；无依据回答"知识库中未找到相关信息"。</p>
+    </div>
+    <div class="arrow">↓<small>生成</small></div>
+
+    <div class="node">
+      <span class="tag">生成</span>
+      <h3>Chat 模型基于上下文作答</h3>
+      <div class="file">chain.py → answer → llm.invoke</div>
+      <p>system（上下文 + 规则）+ human（问题）调用模型；模型只看到检索到的片段，不调用自带知识硬答。</p>
+    </div>
+    <div class="arrow">↓<small>返回</small></div>
+
+    <div class="node">
+      <span class="tag">返回</span>
+      <h3>答案 + 参考来源</h3>
+      <div class="file">Answer(text, sources)</div>
+      <p>CLI 层把引用文件去重排序后展示；无依据时按规则拒答。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 共用模块 ============ -->
+<div class="shared">
+  <h3>贯穿两条链路的共用模块</h3>
+  <div class="row">
+    <span><b>config.py</b>：两边都从这里读 .env 配置，路径用 BASE_DIR 拼接，不依赖启动目录。</span>
+    <span><b>providers.py</b>：工厂模式造模型——Embedding 服务入库与检索向量化；Chat 服务最终生成。换厂商只改 base_url / key / model。</span>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--ingest-b)"></i>入库链路</span>
+  <span><i style="background:var(--query-b)"></i>问答链路</span>
+  <span><i style="background:var(--shared-b)"></i>共用模块</span>
+</div>
+
+<!-- ============ 手绘底稿 ============ -->
+<div class="notes">
+  <h2>手绘底稿：节点顺序 + 框内文字 + 连线方向</h2>
+  <div class="note-cols">
+    <div class="note-col ingest">
+      <h3>左边一列（自上而下画 7 个框）</h3>
+      <ol>
+        <li><b>入口 cli.py ingest</b> → 下接 →</li>
+        <li><b>配置 config.py</b>：500 / 80 / top_k=8 →</li>
+        <li><b>加载文档</b>：TextLoader，写 source 元数据 →</li>
+        <li><b>切分 chunk</b>：500 字符，重叠 80 →</li>
+        <li><b>Embedding 工厂</b>：多模态 / 标准分支 →</li>
+        <li><b>Chroma 建库</b>：先清空旧库，持久化落盘 →</li>
+        <li><b>产物：本地向量库</b>（文本 + 来源 + 向量）</li>
+      </ol>
+    </div>
+    <div class="note-col query">
+      <h3>右边一列（自上而下画 7 个框）</h3>
+      <ol>
+        <li><b>入口 提问</b>（ask / chat）→</li>
+        <li><b>加载库 + Chat 模型</b>：temp=0.2 →</li>
+        <li><b>检索 top_k=8</b>：分数越小越相似 →</li>
+        <li><b>拼上下文</b>：[来源: 文件] + 文本 →</li>
+        <li><b>防幻觉 Prompt</b>：只依据上下文，无依据拒答 →</li>
+        <li><b>模型生成答案</b> →</li>
+        <li><b>返回 答案 + 参考来源</b></li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

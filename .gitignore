@@ -1,0 +1,32 @@
+# 虚拟环境
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 密钥与本地配置
+.env
+.env.*.local
+
+# 测试、覆盖率与报告产物
+reports/
+allure-results/
+allure-report/
+*.egg-info/
+.coverage
+.pytest_cache/
+.ruff_cache/
+**/destination_data_files/
+
+# RAG 向量库索引（运行后生成，可由 ingest 重建）
+**/vectorstore/
+
+# 编辑器与系统文件
+.vscode/
+.idea/
+.DS_Store
+
+# 本地环境快照和调试草稿
+environ_sorted.txt
+**/nelson_temp_test*.py

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agent 测试调度助手 · 整体流程图</title>
+<style>
+  :root{
+    --ink:#1f2933; --sub:#52606d; --line:#9aa5b1;
+    --main:#eef2ff; --main-b:#434190;
+    --run:#e8f1fb; --run-b:#2b6cb0;
+    --analyze:#ecf7f0; --analyze-b:#2f855a;
+    --other:#fdf3e7; --other-b:#c05621;
+    --shared:#f4f0fb; --shared-b:#6b46c1;
+    --box:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    color:var(--ink);background:#f7f8fa;padding:28px 20px;line-height:1.5;
+  }
+  h1{font-size:22px;text-align:center;margin-bottom:6px;}
+  .sub{text-align:center;color:var(--sub);font-size:13px;margin-bottom:24px;}
+
+  /* 主干 */
+  .trunk{max-width:760px;margin:0 auto;}
+  .node{background:var(--box);border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;}
+  .node .tag{display:inline-block;font-size:11px;color:#fff;border-radius:6px;padding:1px 8px;margin-bottom:6px;}
+  .node h3{font-size:14px;margin-bottom:3px;}
+  .node .file{font-family:Consolas,monospace;font-size:12px;color:var(--sub);margin-bottom:5px;}
+  .node p{font-size:12.5px;color:var(--sub);}
+  .node p b{color:var(--ink);}
+  .main .node{border-left:4px solid var(--main-b);}
+  .main .tag{background:var(--main-b);}
+  .arrow{text-align:center;color:var(--line);font-size:20px;line-height:1;margin:7px 0;}
+  .arrow small{display:block;font-size:10.5px;color:var(--sub);}
+
+  /* 意图识别双层 */
+  .classify{display:flex;gap:16px;flex-wrap:wrap;}
+  .classify .branch{flex:1;min-width:260px;border-radius:10px;padding:10px 12px;}
+  .classify .llm{background:#f0f7ff;border:1px solid var(--run-b);}
+  .classify .rule{background:#fdf6ec;border:1px solid var(--other-b);}
+  .classify h4{font-size:13px;margin-bottom:5px;}
+  .classify .llm h4{color:var(--run-b);}
+  .classify .rule h4{color:var(--other-b);}
+  .classify p{font-size:12px;color:var(--sub);}
+
+  /* 四路分发 */
+  .dispatch{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:1100px;margin:22px auto 0;}
+  .lane{border-radius:12px;padding:12px;}
+  .lane h3{font-size:13px;margin-bottom:10px;text-align:center;}
+  .lane.run{background:var(--run);border:1.5px solid var(--run-b);}
+  .lane.analyze{background:var(--analyze);border:1.5px solid var(--analyze-b);}
+  .lane.other{background:var(--other);border:1.5px solid var(--other-b);}
+  .lane.run h3{color:var(--run-b);}
+  .lane.analyze h3{color:var(--analyze-b);}
+  .lane.other h3{color:var(--other-b);}
+  .lane .node{margin-bottom:8px;}
+  .lane .node .tag{font-size:10.5px;}
+  .lane.run .tag{background:var(--run-b);}
+  .lane.analyze .tag{background:var(--analyze-b);}
+  .lane.other .tag{background:var(--other-b);}
+  .lane .arrow{font-size:16px;margin:4px 0;}
+
+  .shared{max-width:1100px;margin:22px auto 0;background:var(--shared);border:1px dashed var(--shared-b);border-radius:12px;padding:14px 18px;}
+  .shared h3{font-size:14px;color:var(--shared-b);margin-bottom:8px;}
+  .shared .row{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);}
+  .shared .row span b{color:var(--ink);}
+
+  .notes{max-width:1100px;margin:26px auto 0;}
+  .notes h2{font-size:16px;margin-bottom:12px;}
+  .note-cols{display:flex;gap:28px;flex-wrap:wrap;}
+  .note-col{flex:1;min-width:320px;}
+  .note-col h3{font-size:13.5px;margin-bottom:8px;}
+  ol{padding-left:20px;font-size:12.5px;color:var(--sub);}
+  ol li{margin-bottom:7px;}
+  ol li b{color:var(--ink);}
+  .legend{max-width:1100px;margin:18px auto 0;font-size:12px;color:var(--sub);display:flex;gap:18px;flex-wrap:wrap;}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+</style>
+</head>
+<body>
+
+<h1>AI Agent 测试调度助手 · 整体流程图</h1>
+<p class="sub">主干：对话入口 → 编排器 → 意图识别（LLM + 规则双层兜底）→ 四路分发；run_suite 跑 pytest 并归因，analyze_last 复用缓存</p>
+
+<!-- ===== 主干 ===== -->
+<div class="trunk main">
+
+  <div class="node">
+    <span class="tag">入口 · 循环</span>
+    <h3>命令行对话循环 main</h3>
+    <div class="file">agent/cli.py</div>
+    <p>while 循环读用户输入；退出词 / EOFError / KeyboardInterrupt 优雅退出；每条消息交给编排器。</p>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="node">
+    <span class="tag">总控</span>
+    <h3>Orchestrator.handle</h3>
+    <div class="file">agent/orchestrator.py</div>
+    <p>先做意图识别，再按 action 分发；初始化时构造 LLM 客户端（无 key 返回 None），缓存 <b>last_result</b> 最近一次测试结果。</p>
+  </div>
+  <div class="arrow">↓<small>意图识别 classify</small></div>
+
+  <div class="node">
+    <span class="tag">意图识别</span>
+    <h3>classify：自然语言 → 结构化 Intent</h3>
+    <div class="file">agent/intent.py</div>
+    <p>输出 <b>Intent(action, suite, reason, source)</b>；action 枚举：run_suite / analyze_last / list_suites / chat。</p>
+    <div class="classify" style="margin-top:10px;">
+      <div class="branch llm">
+        <h4>① LLM 路径（有 client）</h4>
+        <p>system Prompt 限定动作与套件 → 只输出 JSON → 抠 JSON 解析 → <b>枚举校验</b>：action 必须在集合内、suite 必须在 VALID_SUITES 内，否则作废。temperature=0.0。</p>
+      </div>
+      <div class="branch rule">
+        <h4>② 规则兜底（无 key / 异常 / 解析失败）</h4>
+        <p>关键词匹配：列表词、分析词、套件关键词（demo_fail 置首防被抢）；都不匹配归为 chat。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 四路分发 ===== -->
+<div class="dispatch">
+
+  <!-- run_suite -->
+  <div class="lane run">
+    <h3>① run_suite 跑套件</h3>
+
+    <div class="node">
+      <span class="tag">校验</span>
+      <h3>套件枚举校验</h3>
+      <div class="file">runner.py → run_suite</div>
+      <p>suite ∈ {all, smoke, integration, perf, demo_fail}，未知直接报错。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">调度</span>
+      <h3>子进程跑 pytest</h3>
+      <div class="file">runner.py → _build_command</div>
+      <p>sys.executable -m pytest -m &lt;suite&gt; --json-report -q；<b>subprocess 隔离</b>，与 CI 调用方式一致。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">采集</span>
+      <h3>解析 JSON 报告</h3>
+      <div class="file">runner.py → _parse_report</div>
+      <p>挑 failed/error/broken；longrepr 先取顶层、再从 call 第二层兜底；traceback 截断 1500 字符 → TestRunResult。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">缓存</span>
+      <h3>存入 last_result</h3>
+      <div class="file">orchestrator.py</div>
+      <p>执行摘要 _format_run（✅/❌ + 失败清单）；结果留缓存供追问复用。</p>
+    </div>
+    <div class="arrow">↓</div>
+
+    <div class="node">
+      <span class="tag">归因</span>
+      <h3>analyzer.analyze</h3>
+      <div class="file">analyzer.py</div>
+      <p>结果上下文 → LLM 五段归因（见底部共用模块）。</p>
+    </div>
+  </div>
+
+  <!-- analyze_last -->
+  <div class="lane analyze">
+    <h3>② analyze_last 分析上次</h3>
+
+    <div class="node">
+      <span class="tag">判断</span>
+      <h3>缓存是否为空</h3>
+      <div class="file">orchestrator.py → _analyze_last</div>
+      <p>last_result 为 None：返回引导提示（先跑一轮测试）。</p>
+    </div>
+    <div class="arrow">↓<small>有缓存</small></div>
+
+    <div class="node">
+      <span class="tag">复用</span>
+      <h3>直接复用缓存归因</h3>
+      <div class="file">analyzer.py</div>
+      <p><b>不重新跑 pytest</b>，对上次 TestRunResult 再做归因。</p>
+    </div>
+  </div>
+
+  <!-- list_suites -->
+  <div class="lane other">
+    <h3>③ list_suites 列套件</h3>
+
+    <div class="node">
+      <span class="tag">展示</span>
+      <h3>拼套件说明列表</h3>
+      <div class="file">orchestrator.py → _list_suites</div>
+      <p>遍历 _SUITE_DESCRIPTIONS，输出 smoke / integration / perf / demo_fail / all 的中文说明。</p>
+    </div>
+  </div>
+
+  <!-- chat -->
+  <div class="lane other">
+    <h3>④ chat 一般问答</h3>
+
+    <div class="node">
+      <span class="tag">判断</span>
+      <h3>client 是否为 None</h3>
+      <div class="file">orchestrator.py → _general_chat</div>
+      <p>无客户端：提示只能做调度与本地总结。</p>
+    </div>
+    <div class="arrow">↓<small>有客户端</small></div>
+
+    <div class="node">
+      <span class="tag">对话</span>
+      <h3>llm.chat 通用问答</h3>
+      <div class="file">llm.py</div>
+      <p>system 限定测试助手角色 + user 问题；不触发测试调度。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 共用：归因 / 客户端 ===== -->
+<div class="shared">
+  <h3>贯穿各支路的共用模块与降级兜底</h3>
+  <div class="row">
+    <span><b>llm.py</b>：build_client 无 key 抛 RuntimeError（编排器捕获 → None）；chat 封装单轮对话，temperature 默认 0.2，返回 content or ""。</span>
+    <span><b>analyzer.py 归因双层</b>：有 client → LLM 按固定五段（总体结论 / 失败归类 / 可能根因 / 修复方向 / 是否重跑）；client=None 或调用异常 → 本地规则兜底总结（⚠️ 提示 + 统计与失败清单）。</span>
+    <span><b>config.py</b>：只读配置（chat 模型、tests_dir、报告目录）；无 embedding/top_k，Agent 不做向量检索。</span>
+  </div>
+</div>
+
+<div class="legend">
+  <span><i style="background:var(--main-b)"></i>主干 / 总控</span>
+  <span><i style="background:var(--run-b)"></i>跑套件支路</span>
+  <span><i style="background:var(--analyze-b)"></i>复用缓存支路</span>
+  <span><i style="background:var(--other-b)"></i>列表 / 闲聊支路</span>
+  <span><i style="background:var(--shared-b)"></i>共用模块</span>
+</div>
+
+<!-- ===== 手绘底稿 ===== -->
+<div class="notes">
+  <h2>手绘底稿：先画主干，再画四条支路</h2>
+  <div class="note-cols">
+    <div class="note-col">
+      <h3>第一步：顶部主干（自上而下 3 个框）</h3>
+      <ol>
+        <li><b>cli 对话循环</b> →</li>
+        <li><b>Orchestrator.handle</b>（存 last_result 缓存）→</li>
+        <li><b>classify 意图识别</b>：左边画 LLM 分支（JSON + 枚举校验），右边画规则兜底分支，汇合出一个 Intent。</li>
+      </ol>
+    </div>
+    <div class="note-col">
+      <h3>第二步：主干下分出四条支路</h3>
+      <ol>
+        <li><b>run_suite</b>：枚举校验 → 子进程 pytest → 解析 JSON → 存缓存+摘要 → 归因（画得最长）。</li>
+        <li><b>analyze_last</b>：判缓存空否 → 有缓存直接归因，不重跑。</li>
+        <li><b>list_suites</b>：拼套件说明列表。</li>
+        <li><b>chat</b>：判 client → 通用问答。</li>
+      </ol>
+    </div>
+    <div class="note-col">
+      <h3>第三步：底部画两条共用横线</h3>
+      <ol>
+        <li><b>llm.py 客户端</b>：无 key → None 降级；chat 封装。</li>
+        <li><b>analyzer.py 归因</b>：LLM 五段结构 / 本地规则兜底，run_suite 与 analyze_last 都接到这条线上。</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
