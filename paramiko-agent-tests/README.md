@@ -26,7 +26,7 @@
 >
 > **背景**
 >
-> : 项目设计重现并优化汇丰软件开发内部 QA 团队的自动化测试和 CI/CD 流程，目标是构建一个可直接用于面试展示的、"企业级可迁移" 的测试工程样例。
+> : 项目设计重现并优化汇丰软件开发内部 QA 团队的自动化测试和 CI/CD 流程，沉淀为一个"企业级可迁移"的测试工程样例。
 
 
 
@@ -119,7 +119,7 @@ Jenkins Agent (Windows)
 
 
 ```
-nelson-paramiko-tests/
+paramiko-agent-tests/
 ├── Jenkinsfile                  # Jenkins Declarative Pipeline 定义
 ├── pyproject.toml               # 项目元数据 + pytest/ruff/black 配置 (单源配置)
 ├── uv.lock                      # uv 锁定依赖版本 (类似 package-lock.json)
@@ -129,6 +129,15 @@ nelson-paramiko-tests/
 ├── conftest.py                  # pytest fixtures (ssh_client / sftp_client / clean_up)
 ├── constants.py                 # 跨平台路径常量 (Windows ↔ WSL)
 ├── utils.py                     # MD5 校验 / 路径转换等工具函数
+│
+├── agent/                       # AI Agent 调度与归因层
+│   ├── config.py                # 配置集中读取 (方舟端点/key/模型/目录)
+│   ├── llm.py                   # OpenAI SDK 客户端工厂与对话封装
+│   ├── runner.py                # subprocess 跑 pytest, 采集 JSON 报告并抽取失败用例
+│   ├── intent.py                # 自然语言 → 结构化意图 (LLM + 规则兜底)
+│   ├── analyzer.py              # 失败归因 (LLM 五段结构 / 本地规则兜底)
+│   ├── orchestrator.py          # 总控编排: 意图分发 → 调度 → 归因 → 会话缓存
+│   └── cli.py                   # 命令行对话入口
 │
 ├── tests/                       # 测试用例目录 (testpaths)
 │   ├── test_paramiko_run_command_success.py  # SSH 命令成功场景
@@ -590,21 +599,25 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 ***
 
-# 新增：AI Agent 测试调度与结果归因层
+## AI Agent 测试调度与结果归因层
 
-在原有 Python + pytest + Paramiko 自动化框架之上，新增 `agent/` 包：用自然语言对话触发测试套件，并由大模型对 pytest 结果做失败归因、总结与修复方向建议。原有 Allure /pytest-html/ Jenkins 体系保留不变。
+在原有 Python + pytest + Paramiko 自动化框架之上，新增 `agent/` 包：用自然语言对话触发测试套件，并由大模型对 pytest 结果做失败归因、总结与修复方向建议。原有 Allure / pytest-html / Jenkins 体系保留不变。
 
-## 架构流程
+### 架构流程
 
 
 
 ```
 自然语言对话
-   → intent 意图识别（LLM 结构化 JSON + 关键词规则兜底）
-   → runner 调度 pytest -m smoke/integration/perf，pytest-json-report 输出结构化 JSON
-   → 解析 passed/failed/skipped 与失败用例 traceback
-   → analyzer 大模型归因：总体结论 → 失败归类 → 可能根因 → 修复方向 → 是否建议重跑
-   → 会话内缓存最近一次结果，支持“分析刚才结果”的追问
+   → orchestrator.handle 总控
+       → intent 意图识别（LLM 结构化 JSON + 关键词规则兜底）→ Intent(action, suite)
+       → 按 action 分发四条支路：
+           run_suite    → runner 子进程跑 pytest -m <suite>，pytest-json-report 输出结构化 JSON
+                        → 解析 passed/failed/skipped 与失败 traceback → 缓存 last_result → analyzer 归因
+           analyze_last → 复用缓存的最近一次结果归因（不重跑测试）
+           list_suites  → 列出可用套件说明
+           chat         → 一般问答
+       → analyzer 归因：总体结论 → 失败归类 → 可能根因 → 修复方向 → 是否建议重跑
 ```
 
 ## 模块划分（`agent/`）
@@ -614,8 +627,8 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 | 模块                | 职责                                                                    |
 | ----------------- | --------------------------------------------------------------------- |
 | `config.py`       | 环境配置集中读取（火山方舟 base\_url/key/ 模型、目录）                                   |
-| `llm.py`          | OpenAI SDK 客户端工厂与对话封装；无 key 时明确报错                                     |
-| `runner.py`       | subprocess 跑 pytest，采集 JSON 报告，抽取失败用例 nodeid/outcome/ 报错摘要 /traceback |
+| `llm.py`          | OpenAI SDK 客户端工厂与对话封装；无 key 时构造失败，由编排层降级为本地兜底               |
+| `runner.py`       | subprocess 子进程隔离跑 pytest，采集 JSON 报告，抽取失败用例 nodeid/outcome/ 报错摘要 /traceback |
 | `intent.py`       | 自然语言 → 结构化意图（动作枚举 + 套件取值），LLM 解析失败退回规则兜底                              |
 | `analyzer.py`     | 基于失败用例与 traceback 生成归因总结；无 key 退回本地规则总结                               |
 | `orchestrator.py` | 总控编排：意图识别 → 调度 → 归因 → 会话汇总                                            |
@@ -629,11 +642,11 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 
 * 套件：`all` / `smoke` / `integration` / `perf`，与 Jenkinsfile 参数 `TEST_SUITE` 对齐；另有 `demo_fail` 为失败归因演示用例（故意断言失败，不参与常规三套件）
 
-## 关键设计决策（面试讲这些）
+## 关键设计决策
 
 
 
-| 决策点  | 怎么做                                                   | 为什么 / 可延伸追问                                   |
+| 决策点  | 怎么做                                                   | 为什么 / 可延伸方向                                   |
 | ---- | ----------------------------------------------------- | --------------------------------------------- |
 | 意图识别 | 动作与套件取值固定枚举，LLM 输出 JSON 后校验；解析失败或无 key 走关键词规则兜底       | 不让模型自由发挥动作；规则兜底保证离线 / 鉴权失败时链路仍可用              |
 | 结果采集 | pytest-json-report 出结构化 JSON，解析 summary 与失败 traceback | 比解析控制台文本或 Allure HTML 稳定；结构化数据便于喂给 LLM 和后续做评测 |
@@ -666,32 +679,6 @@ A: `uv` 由 Astral（ruff 团队）开发，Python 包管理全链路比 pip 快
 * “分析一下刚才的测试结果，失败可能是什么原因”
 
 * “有哪些测试套件可以跑”
-
-## 面试高频追问
-
-**Q1：Agent 是怎么理解你要跑哪类测试的？**
-
-先把可执行动作和套件定义成固定枚举，让大模型把自然语言解析成结构化 JSON（动作 + 套件 + 理由）；解析结果做枚举校验，不合法就退回关键词规则兜底。这样既利用了大模型的语义理解，又避免它输出不可执行的动作。
-
-**Q2：测试结果是怎么喂给大模型做分析的？**
-
-pytest 通过 pytest-json-report 输出 JSON，我们解析出通过 / 失败 / 跳过统计，以及每个失败用例的 nodeid、outcome、报错摘要和 traceback 片段，拼进归因 Prompt。大模型只基于这些实际报错信息归类根因、给修复方向，不允许编造细节。
-
-**Q3：为什么不直接让大模型读 pytest 控制台输出？**
-
-控制台文本混着日志、进度和 traceback，格式不稳定，解析脆；JSON 报告字段固定，能稳定拿到结构化的用例结果和失败信息，也方便后续接评测或历史对比。Allure HTML 继续保留做人眼可视化。
-
-**Q4：大模型归因出错或调用失败怎么办？**
-
-归因调用被 try/except 包住，失败时退回本地规则总结（统计数字 + 失败用例清单），并提示未获得根因分析；不会因为 LLM 不可用导致整个调度链路崩掉。
-
-**Q5：这套 Agent 和直接在 Jenkins 里选 TEST\_SUITE 有什么区别？**
-
-Jenkins 参数化构建需要人理解套件名称并在下拉框选择；Agent 层在其上加了一层自然语言语义识别，把口语化描述映射到同一套 pytest marker，底层调度命令与 CI 完全一致，便于复现和对接流水线。
-
-**Q6：意图识别准确率怎么保证？**
-
-维护关键词规则作为兜底基线；接入 LLM 后可用一批标准问句做回归集，统计动作 / 套件识别正确率，bad case 反哺 Prompt 与关键词表；后续可接 LangSmith 记录每轮意图解析结果做追踪。
 
 ## 与原有 CI/CD 体系的关系
 

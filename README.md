@@ -1,9 +1,9 @@
-# AI 辅助测试：RAG 知识库问答 + Agent 测试调度归因
+# 自动化测试实践：RAG 知识库问答 + Agent 测试调度归因
 
-两个可运行的面试复盘 Demo，对应简历中两段 AI 辅助测试经历：
+本仓库包含两个可运行的示例项目，展示在 Python 自动化测试工程中结合大模型能力的两类实践：
 
 1. **RAG 测试知识库问答**：把测试文档（性能测试记录、集成/冒烟场景、CI/CD 报告体系）向量化入库，自然语言提问，模型基于检索到的资料作答并附来源引用。
-2. **AI Agent 测试调度与结果归因**：在现有 Python + pytest + Paramiko 自动化测试框架上，引入 Agent 做自然语言意图识别，按需触发 smoke / integration / perf 三类 pytest，采集结构化结果后由大模型做失败归因、给出总结与修复方向。
+2. **AI Agent 测试调度与结果归因**：在 Python + pytest + Paramiko 自动化测试框架之上，引入 Agent 做自然语言意图识别，按需触发 smoke / integration / perf 三类 pytest，采集结构化结果后由大模型做失败归因、给出总结与修复方向。
 
 > 大模型统一走**火山方舟（豆包）OpenAI 兼容协议**；未配置 API key 时，两条链路都能以规则/本地总结方式离线跑通，配置 key 后启用 LLM 能力。
 
@@ -68,11 +68,11 @@ cd paramiko-agent-tests
 
 对话示例：
 
-- “跑一下冒烟测试”
-- “帮我跑集成测试，看看文件上传下载有没有问题”
-- “做一轮性能压测”
-- “分析一下刚才的测试结果，失败可能是什么原因”
-- “有哪些测试套件可以跑”
+- "跑一下冒烟测试"
+- "帮我跑集成测试，看看文件上传下载有没有问题"
+- "做一轮性能压测"
+- "分析一下刚才的测试结果，失败可能是什么原因"
+- "有哪些测试套件可以跑"
 
 ## 目录结构
 
@@ -84,16 +84,16 @@ nelson_test_automation_with_pytest_paramiko_allure_jenkins_rag_agent_demo/
 │   ├── data/                     # 测试知识库语料（由现有工程文档整理）
 │   ├── src/                      # providers / ingest / chain
 │   ├── cli.py
-│   └── README.md                 # 架构、决策点、面试高频追问
+│   └── README.md                 # 架构、关键实现决策
 └── paramiko-agent-tests/         # 项目二：Agent 测试调度归因（现有工程副本）
     ├── agent/                    # config / llm / runner / intent / analyzer / orchestrator / cli
     ├── tests/                    # 现有 smoke / integration / perf 用例
     ├── conftest.py / constants.py / utils.py
     ├── Jenkinsfile / docs / prompts
-    └── README.md                 # 原有工程说明 + AI Agent 层章节
+    └── README.md                 # 自动化工程说明 + AI Agent 层章节
 ```
 
-## 面试复盘指引
+## 进一步阅读
 
-- 项目一讲点：文档切分策略、检索召回、防幻觉 Prompt、来源引用、RAG 与原生大模型的区别；详见 `rag-test-kb/README.md`。
-- 项目二讲点：意图识别与动作枚举、pytest 结构化结果采集、失败归因链路、规则兜底与可观测性；详见 `paramiko-agent-tests/README.md` 的 AI Agent 章节。
+- RAG 项目：文档切分策略、检索召回、防幻觉 Prompt、来源引用等设计说明，见 `rag-test-kb/README.md`。
+- Agent 项目：意图识别与动作枚举、pytest 结构化结果采集、失败归因链路、规则兜底等设计说明，见 `paramiko-agent-tests/README.md` 的 AI Agent 章节。

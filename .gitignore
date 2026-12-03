@@ -30,3 +30,7 @@ allure-report/
 # 本地环境快照和调试草稿
 environ_sorted.txt
 **/nelson_temp_test*.py
+
+# 本地备考材料（个人复习用，不进入远程仓库）
+/notes/
+/面试口述稿-RAG与Agent测试Demo.md
